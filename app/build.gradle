@@ -6,8 +6,8 @@ android {
         applicationId 'pl.hydrodrop.app'
         minSdk 26
         targetSdk 35
-        versionCode 6
-        versionName '1.4.1'
+        versionCode 7
+        versionName '1.5'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -22,20 +22,38 @@ def generateWaterPop = tasks.register('generateWaterPop') {
         def rawDir = new File(soundDir.get().asFile, 'raw')
         rawDir.mkdirs()
         int rate = 22050
-        int count = (int)(rate * 0.38)
-        def file = new File(rawDir, 'water_pop.wav')
-        file.withOutputStream { out ->
-            def le = { int n, int bytes -> for(int j=0;j<bytes;j++) out.write((n >>> (8*j)) & 255) }
-            out.write('RIFF'.getBytes('US-ASCII')); le(36+count*2,4)
-            out.write('WAVEfmt '.getBytes('US-ASCII')); le(16,4); le(1,2); le(1,2); le(rate,4); le(rate*2,4); le(2,2); le(16,2)
-            out.write('data'.getBytes('US-ASCII')); le(count*2,4)
-            for(int i=0;i<count;i++) {
-                double t=i/(double)rate
-                double u=t<0.17?t:t-0.17
-                double f=t<0.17?650:950
-                double env=Math.min(1.0,u/0.008)*Math.exp(-u*24)
-                double sample=0.36*env*Math.sin(2*Math.PI*(f*u+850*u*u))
-                le((int)(sample*32767),2)
+        ['water_pop','chat_ping','drop_bubble','slurp','soft_bell','arcade'].eachWithIndex { name, mode ->
+            double duration = [0.38,0.42,0.62,0.76,0.80,0.55][mode]
+            int count = (int)(rate * duration)
+            new File(rawDir, name+'.wav').withOutputStream { out ->
+                def le = { int n, int bytes -> for(int j=0;j<bytes;j++) out.write((n >>> (8*j)) & 255) }
+                out.write('RIFF'.getBytes('US-ASCII')); le(36+count*2,4)
+                out.write('WAVEfmt '.getBytes('US-ASCII')); le(16,4); le(1,2); le(1,2); le(rate,4); le(rate*2,4); le(2,2); le(16,2)
+                out.write('data'.getBytes('US-ASCII')); le(count*2,4)
+                def tone = { double u,double f,double decay,double sweep ->
+                    if(u<0) return 0.0
+                    double phase=2*Math.PI*(f*u+sweep*u*u/2)
+                    return Math.min(1.0,u/0.006)*Math.exp(-u*decay)*(Math.sin(phase)+0.20*Math.sin(phase*2))
+                }
+                def random=new Random(71L)
+                double filtered=0.0
+                for(int i=0;i<count;i++) {
+                    double t=i/(double)rate
+                    double s=0
+                    switch(mode) {
+                        case 0: s=0.32*(tone(t,650,24,1700)+tone(t-.17,950,24,1700)); break
+                        case 1: s=0.32*(tone(t,1050,24,0)+tone(t-.095,1575,14,-120)); break
+                        case 2: s=0.27*(tone(t,490,12,2300)+tone(t-.20,710,18,2700)+tone(t-.34,880,24,2200)); break
+                        case 3: 
+                            filtered=.87*filtered+.13*(random.nextDouble()*2-1)
+                            double envelope=Math.sin(Math.PI*Math.min(1.0,t/duration))
+                            s=.55*envelope*filtered*(.65+.35*Math.sin(2*Math.PI*17*t))+.17*envelope*Math.sin(2*Math.PI*(190*t+100*t*t)+.85*Math.sin(2*Math.PI*21*t)); break
+                        case 4: s=.27*(tone(t,880,5,0)+.35*tone(t,1320,9,0)+.30*tone(t-.15,1175,7,0)); break
+                        case 5: s=.26*(tone(t,523,16,0)+tone(t-.12,784,16,0)+tone(t-.24,1047,9,0)); break
+                    }
+                    double fade=Math.min(1.0,(duration-t)/.025)
+                    le((int)(Math.max(-1.0,Math.min(1.0,s*fade))*32767),2)
+                }
             }
         }
     }

@@ -10,18 +10,20 @@ public class WaterWidget extends AppWidgetProvider {
         return PendingIntent.getBroadcast(c,id,new Intent(c,WaterWidget.class).setAction("pl.hydrodrop.app."+type),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
     }
     static void refresh(Context c) { renderAll(c,1f,false); }
-    static void renderAll(Context c,float frame,boolean blink) {
+    static void renderAll(Context c,float frame,boolean blink) { renderAll(c,frame,blink,-1f); }
+    static void renderAll(Context c,float frame,boolean blink,float start) {
         AppWidgetManager m=AppWidgetManager.getInstance(c);
-        for(int id:m.getAppWidgetIds(new ComponentName(c,WaterWidget.class))) update(c,m,id,frame,blink);
+        for(int id:m.getAppWidgetIds(new ComponentName(c,WaterWidget.class))) update(c,m,id,frame,blink,start);
     }
-    static void update(Context c,AppWidgetManager m,int id,float frame,boolean blink) {
+    static void update(Context c,AppWidgetManager m,int id,float frame,boolean blink) {update(c,m,id,frame,blink,-1f);}
+    static void update(Context c,AppWidgetManager m,int id,float frame,boolean blink,float start) {
         RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.water_widget);
         Bundle o=m.getAppWidgetOptions(id);
         int width=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,250), height=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,240);
         boolean small=width<170||height<150, large=width>=250&&height>=200;
         int ml=ReminderReceiver.total(c), goal=ReminderReceiver.goal(c);
         float p=Math.min(1f,ml/(float)goal);
-        v.setImageViewBitmap(R.id.art,WidgetArt.draw(p,small,frame,blink));
+        v.setImageViewBitmap(R.id.art,WidgetArt.draw(start<0?p:start+(p-start)*frame,small,frame,blink,SoundProfiles.theme(c)));
         v.setTextViewText(R.id.amount,small?ml+" ml":ml+" / "+goal+" ml  ·  "+Math.round(p*100)+"%");
         v.setTextViewText(R.id.mood,p>=1?"Cel osiągnięty!":p>=.9?"Jeszcze trochę!":p>=.75?"Już blisko celu!":p>=.5?"Coraz lepiej!":p>=.25?"Łyk po łyku!":"Ale tu sucho!");
         v.setProgressBar(R.id.widget_progress,100,Math.round(p*100),false);
@@ -46,16 +48,17 @@ public class WaterWidget extends AppWidgetProvider {
         String a=i.getAction();
         if(a==null||!a.startsWith("pl.hydrodrop.app.W")) return;
         if(a.endsWith("WSNOOZE")) { ReminderReceiver.snooze(c,15); return; }
-        if(a.endsWith("W100")) ReminderReceiver.drink(c,100);
-        else if(a.endsWith("W250")) ReminderReceiver.drink(c,250);
-        else if(a.endsWith("W500")) ReminderReceiver.drink(c,500);
+        float start=Math.min(1f,ReminderReceiver.total(c)/(float)ReminderReceiver.goal(c));
+        if(a.endsWith("W100")) ReminderReceiver.record(c,100);
+        else if(a.endsWith("W250")) ReminderReceiver.record(c,250);
+        else if(a.endsWith("W500")) ReminderReceiver.record(c,500);
         else if(!a.endsWith("WAKE")) return;
         final PendingResult result=goAsync();
         Handler h=new Handler(Looper.getMainLooper());
         Context app=c.getApplicationContext();
-        renderAll(app,0f,true);
-        h.postDelayed(()->renderAll(app,.33f,false),160);
-        h.postDelayed(()->renderAll(app,.66f,false),320);
+        renderAll(app,0f,true,start);
+        h.postDelayed(()->renderAll(app,.33f,false,start),160);
+        h.postDelayed(()->renderAll(app,.66f,false,start),320);
         h.postDelayed(()->{try {renderAll(app,1f,false);} finally {result.finish();}},600);
     }
 }

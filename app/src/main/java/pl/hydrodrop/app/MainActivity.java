@@ -1,0 +1,71 @@
+package pl.hydrodrop.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.os.Bundle;
+import android.os.Build;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.text.InputType;
+import android.widget.*;
+import android.view.View;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+    private EditText interval, start, end;
+    private Switch enabled;
+    private TextView status;
+    private SharedPreferences prefs;
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences("hydro", MODE_PRIVATE);
+        ReminderReceiver.channel(this);
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int)(24 * getResources().getDisplayMetrics().density);
+        layout.setPadding(pad,pad*2,pad,pad);
+        layout.setBackgroundColor(Color.rgb(10,25,47));
+        scroll.setFillViewport(true); scroll.addView(layout);
+        setContentView(scroll);
+        TextView title = new TextView(this);
+        title.setText("💧 HydroDrop"); title.setTextSize(32);
+        title.setTextColor(Color.WHITE); layout.addView(title);
+        label(layout,"Mały łyk. Wielka sprawa.");
+        interval = field(layout,"Interwał (minuty)",String.valueOf(prefs.getInt("interval",120)));
+        interval.setInputType(InputType.TYPE_CLASS_NUMBER);
+        start = field(layout,"Cisza od (HH:mm)",format(prefs.getInt("start",1320)));
+        end = field(layout,"Cisza do (HH:mm)",format(prefs.getInt("end",420)));
+        enabled = new Switch(this); enabled.setText("Przypomnienia aktywne");
+        enabled.setTextColor(Color.WHITE); enabled.setChecked(prefs.getBoolean("enabled",false)); layout.addView(enabled);
+        Button save = new Button(this); save.setText("Zapisz ustawienia"); layout.addView(save);
+        Button test = new Button(this); test.setText("Test powiadomienia"); layout.addView(test);
+        TextView count = new TextView(this); count.setTextColor(0xFF75D9FF); count.setTextSize(24); layout.addView(count);
+        Runnable refresh = () -> count.setText("Dzisiaj: "+ReminderReceiver.total(this)+" ml");
+        refresh.run();
+        Button drink = new Button(this); drink.setText("Wypiłem 250 ml"); layout.addView(drink);
+        drink.setOnClickListener(v -> { ReminderReceiver.drink(this); refresh.run(); });
+        for(int minutes : new int[]{5,15,30}) {
+            Button snooze=new Button(this); snooze.setText("Odłóż o "+minutes+" min"); layout.addView(snooze);
+            snooze.setOnClickListener(v -> { ReminderReceiver.snooze(this,minutes); Toast.makeText(this,"Odroczono (jeśli aktywne)",Toast.LENGTH_SHORT).show(); });
+        }
+        status = new TextView(this); status.setTextColor(0xFF75D9FF); layout.addView(status);
+        save.setOnClickListener(v -> save());
+        test.setOnClickListener(v -> { if (permission()) ReminderReceiver.notifyWater(this); });
+        status.setText("Zapisz ustawienia, aby rozpocząć.");
+    }
+    private void label(LinearLayout l,String s) { TextView t=new TextView(this); t.setText(s); t.setTextColor(0xFFB4DBF4); t.setTextSize(16); l.addView(t); }
+    private EditText field(LinearLayout l,String label,String value) { label(l,label); EditText e=new EditText(this); e.setSingleLine(true); e.setTextColor(Color.WHITE); e.setText(value); l.addView(e); return e; }
+    private String format(int m) { return String.format(Locale.ROOT,"%02d:%02d",m/60,m%60); }
+    private int parse(String s) { if(!s.matches("[0-9]{2}:[0-9]{2}")) throw new IllegalArgumentException(); int h=Integer.parseInt(s.substring(0,2)),m=Integer.parseInt(s.substring(3)); if(h>23||m>59) throw new IllegalArgumentException(); return h*60+m; }
+    private boolean permission() { if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},1); return false; } return true; }
+    private void save() { try {
+        int n=Integer.parseInt(interval.getText().toString().trim()); if(n<1||n>1440) throw new IllegalArgumentException();
+        int a=parse(start.getText().toString().trim()),b=parse(end.getText().toString().trim());
+        prefs.edit().putInt("interval",n).putInt("start",a).putInt("end",b).putBoolean("enabled",enabled.isChecked()).apply();
+        ReminderReceiver.schedule(this); status.setText(enabled.isChecked()?"Aktywne: co "+n+" min":"Przypomnienia wyłączone");
+        if(enabled.isChecked()) permission();
+    } catch(IllegalArgumentException ex) { status.setText("Podaj 1–1440 minut i poprawne godziny HH:mm."); } }
+    @Override public void onRequestPermissionsResult(int r,String[] p,int[] g) { super.onRequestPermissionsResult(r,p,g); if(r==1) status.setText(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED?"Powiadomienia dozwolone. Możesz wykonać test.":"Brak zgody na powiadomienia. Zmień ją w ustawieniach Androida."); }
+}

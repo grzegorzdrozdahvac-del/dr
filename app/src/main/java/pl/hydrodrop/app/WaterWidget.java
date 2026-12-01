@@ -2,18 +2,58 @@ package pl.hydrodrop.app;
 import android.app.*;
 import android.appwidget.*;
 import android.content.*;
+import android.os.*;
+import android.view.View;
 import android.widget.RemoteViews;
 public class WaterWidget extends AppWidgetProvider {
-    static void refresh(Context c) { AppWidgetManager m=AppWidgetManager.getInstance(c); for(int id:m.getAppWidgetIds(new ComponentName(c,WaterWidget.class))) update(c,m,id); }
-    static void update(Context c,AppWidgetManager m,int id) {
+    static PendingIntent action(Context c,int id,String type) {
+        return PendingIntent.getBroadcast(c,id,new Intent(c,WaterWidget.class).setAction("pl.hydrodrop.app."+type),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+    static void refresh(Context c) { renderAll(c,1f,false); }
+    static void renderAll(Context c,float frame,boolean blink) {
+        AppWidgetManager m=AppWidgetManager.getInstance(c);
+        for(int id:m.getAppWidgetIds(new ComponentName(c,WaterWidget.class))) update(c,m,id,frame,blink);
+    }
+    static void update(Context c,AppWidgetManager m,int id,float frame,boolean blink) {
         RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.water_widget);
-        int ml=ReminderReceiver.total(c);
-        v.setTextViewText(R.id.amount,ml+" ml");
-        v.setTextViewText(R.id.mood,ml==0?"💧 Kaktus czeka!":ml<1000?"💧 Łyk po łyku!":"💧 Dobra robota!");
-        v.setOnClickPendingIntent(R.id.snooze,PendingIntent.getBroadcast(c,16,new Intent(c,ReminderReceiver.class).setAction("pl.hydrodrop.app.SNOOZE"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
-        v.setOnClickPendingIntent(R.id.add,PendingIntent.getBroadcast(c,14,new Intent(c,ReminderReceiver.class).setAction("pl.hydrodrop.app.DRINK"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
+        Bundle o=m.getAppWidgetOptions(id);
+        int width=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,250), height=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,240);
+        boolean small=width<170||height<150, large=width>=250&&height>=200;
+        int ml=ReminderReceiver.total(c), goal=ReminderReceiver.goal(c);
+        float p=Math.min(1f,ml/(float)goal);
+        v.setImageViewBitmap(R.id.art,WidgetArt.draw(p,small,frame,blink));
+        v.setTextViewText(R.id.amount,small?ml+" ml":ml+" / "+goal+" ml  ·  "+Math.round(p*100)+"%");
+        v.setTextViewText(R.id.mood,p>=1?"Cel osiągnięty!":p>=.75?"Już blisko!":p>=.25?"Łyk po łyku!":"Ale tu sucho!");
+        v.setViewVisibility(R.id.brand,small?View.GONE:View.VISIBLE);
+        v.setViewVisibility(R.id.mood,small?View.GONE:View.VISIBLE);
+        v.setViewVisibility(R.id.add100,large?View.VISIBLE:View.GONE);
+        v.setViewVisibility(R.id.add500,large?View.VISIBLE:View.GONE);
+        v.setViewVisibility(R.id.snooze,small?View.GONE:View.VISIBLE);
+        v.setOnClickPendingIntent(R.id.art,action(c,30,"WAKE"));
+        v.setOnClickPendingIntent(R.id.add100,action(c,31,"W100"));
+        v.setOnClickPendingIntent(R.id.add,action(c,32,"W250"));
+        v.setOnClickPendingIntent(R.id.add500,action(c,33,"W500"));
+        v.setOnClickPendingIntent(R.id.snooze,action(c,34,"WSNOOZE"));
         v.setOnClickPendingIntent(R.id.amount,PendingIntent.getActivity(c,15,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
         m.updateAppWidget(id,v);
     }
-    @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids) { for(int id:ids) update(c,m,id); }
+    @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids) { for(int id:ids) update(c,m,id,1f,false); }
+    @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager m,int id,Bundle options) { update(c,m,id,1f,false); }
+    @Override public void onReceive(Context c,Intent i) {
+        super.onReceive(c,i);
+        String a=i.getAction();
+        if(a==null||!a.startsWith("pl.hydrodrop.app.W")) return;
+        if(a.endsWith("WSNOOZE")) { ReminderReceiver.snooze(c,15); return; }
+        if(a.endsWith("W100")) ReminderReceiver.drink(c,100);
+        else if(a.endsWith("W250")) ReminderReceiver.drink(c,250);
+        else if(a.endsWith("W500")) ReminderReceiver.drink(c,500);
+        else if(!a.endsWith("WAKE")) return;
+        final PendingResult result=goAsync();
+        Handler h=new Handler(Looper.getMainLooper());
+        Context app=c.getApplicationContext();
+        renderAll(app,0f,true);
+        h.postDelayed(()->renderAll(app,.33f,false),160);
+        h.postDelayed(()->renderAll(app,.66f,false),320);
+        h.postDelayed(()->{try {renderAll(app,1f,false);} finally {result.finish();}},600);
+    }
 }

@@ -13,7 +13,7 @@ import android.view.View;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private EditText interval, start, end;
+    private EditText interval, start, end, goal;
     private Switch enabled;
     private TextView status;
     private SharedPreferences prefs;
@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
         label(layout,"Mały łyk. Wielka sprawa.");
         interval = field(layout,"Interwał (minuty)",String.valueOf(prefs.getInt("interval",120)));
         interval.setInputType(InputType.TYPE_CLASS_NUMBER);
+        goal = field(layout,"Twój cel dzienny (ml)",String.valueOf(ReminderReceiver.goal(this))); goal.setInputType(InputType.TYPE_CLASS_NUMBER);
         start = field(layout,"Cisza od (HH:mm)",format(prefs.getInt("start",1320)));
         end = field(layout,"Cisza do (HH:mm)",format(prefs.getInt("end",420)));
         enabled = new Switch(this); enabled.setText("Przypomnienia aktywne");
@@ -64,10 +65,11 @@ public class MainActivity extends Activity {
     private boolean permission() { if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},1); return false; } return true; }
     private void save() { try {
         int n=Integer.parseInt(interval.getText().toString().trim()); if(n<1||n>1440) throw new IllegalArgumentException();
+        int g=Integer.parseInt(goal.getText().toString().trim()); if(g<100||g>10000) throw new IllegalArgumentException();
         int a=parse(start.getText().toString().trim()),b=parse(end.getText().toString().trim());
-        prefs.edit().putInt("interval",n).putInt("start",a).putInt("end",b).putBoolean("enabled",enabled.isChecked()).apply();
-        ReminderReceiver.schedule(this); status.setText(enabled.isChecked()?"Aktywne: co "+n+" min":"Przypomnienia wyłączone");
+        prefs.edit().putInt("goal",g).putInt("interval",n).putInt("start",a).putInt("end",b).putBoolean("enabled",enabled.isChecked()).apply();
+        ReminderReceiver.schedule(this); WaterWidget.refresh(this); status.setText(enabled.isChecked()?"Aktywne: co "+n+" min":"Przypomnienia wyłączone");
         if(enabled.isChecked()) permission();
-    } catch(IllegalArgumentException ex) { status.setText("Podaj 1–1440 minut i poprawne godziny HH:mm."); } }
+    } catch(IllegalArgumentException ex) { status.setText("Podaj 1–1440 minut, cel 100–10000 ml i poprawne godziny HH:mm."); } }
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g) { super.onRequestPermissionsResult(r,p,g); if(r==1) status.setText(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED?"Powiadomienia dozwolone. Możesz wykonać test.":"Brak zgody na powiadomienia. Zmień ją w ustawieniach Androida."); }
 }

@@ -20,7 +20,9 @@ public class ReminderReceiver extends BroadcastReceiver {
     }
     static String day() { return new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT).format(new java.util.Date()); }
     static int total(Context c) { return day().equals(prefs(c).getString("day","")) ? prefs(c).getInt("total",0) : 0; }
-    static void drink(Context c) { prefs(c).edit().putString("day",day()).putInt("total",total(c)+250).apply(); WaterWidget.refresh(c); }
+    static int goal(Context c) { return Math.max(100,prefs(c).getInt("goal",2000)); }
+    static void drink(Context c) { drink(c,250); }
+    static void drink(Context c,int ml) { prefs(c).edit().putString("day",day()).putInt("total",total(c)+ml).apply(); WaterWidget.refresh(c); }
     static void snooze(Context c,int minutes) { schedule(c,minutes); }
     static void schedule(Context c) { schedule(c,prefs(c).getInt("interval",120)); }
     static void schedule(Context c,int minutes) {

@@ -23,7 +23,7 @@ public class WaterWidget extends AppWidgetProvider {
         float p=Math.min(1f,ml/(float)goal);
         v.setImageViewBitmap(R.id.art,WidgetArt.draw(p,small,frame,blink));
         v.setTextViewText(R.id.amount,small?ml+" ml":ml+" / "+goal+" ml  ·  "+Math.round(p*100)+"%");
-        v.setTextViewText(R.id.mood,p>=1?"Cel osiągnięty!":p>=.75?"Już blisko!":p>=.25?"Łyk po łyku!":"Ale tu sucho!");
+        v.setTextViewText(R.id.mood,p>=1?"Cel osiągnięty!":p>=.9?"Jeszcze trochę!":p>=.75?"Już blisko celu!":p>=.5?"Coraz lepiej!":p>=.25?"Łyk po łyku!":"Ale tu sucho!");
         v.setViewVisibility(R.id.brand,small?View.GONE:View.VISIBLE);
         v.setViewVisibility(R.id.mood,small?View.GONE:View.VISIBLE);
         v.setViewVisibility(R.id.add100,large?View.VISIBLE:View.GONE);

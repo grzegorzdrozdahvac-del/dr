@@ -26,16 +26,16 @@ public class WidgetArt {
         color(0x90FFFFFF);p.setShader(new LinearGradient(25,0,65,0,0x88FFFFFF,0x00FFFFFF,Shader.TileMode.CLAMP));a.drawRect(25,35,65,227,p);p.setShader(null);a.restore();
         color(0xBBD8F8FF);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);a.drawPath(glass,p);a.drawOval(20,17,175,44,p);p.setStyle(Paint.Style.FILL);
         if(!small){
-            a.save();a.translate(260,30+(1-frame)*4);
+            a.save();a.translate(250,30+(1-frame)*4); a.scale(1.13f,1f);
             color(Color.WHITE);p.setShader(new LinearGradient(-20,150,100,225,c("#218DD0"),c("#071B36"),Shader.TileMode.CLAMP));a.drawRoundRect(-34,145,121,221,35,35,p);p.setShader(null);line(a,20,165,32,191,0xFF69C7F5,2);line(a,75,165,63,191,0xFF69C7F5,2);
-            color(Color.WHITE);p.setShader(new RadialGradient(25,35,110,new int[]{c("#FFF09A"),c("#F5C13D"),c("#B9790E")},null,Shader.TileMode.CLAMP));a.drawRoundRect(-8,12,100,158,25,25,p);p.setShader(null);
+            color(Color.WHITE);p.setShader(new RadialGradient(25,35,110,new int[]{c("#FFF09A"),c("#F5C13D"),c("#B9790E")},null,Shader.TileMode.CLAMP));a.drawRoundRect(-8,12,100,158,23,23,p);p.setShader(null); color(0x55FFF6BC);a.drawRoundRect(0,40,9,119,5,5,p); color(0x55B77710);a.drawRoundRect(91,44,98,133,4,4,p);
             oval(a,-16,75,15,28,c("#D89850"));oval(a,94,75,15,28,c("#BD783B"));
-            Path hair=new Path();hair.moveTo(-14,58);hair.cubicTo(-30,-20,74,-25,107,20);hair.lineTo(104,58);hair.quadTo(80,40,76,15);hair.quadTo(44,55,18,30);hair.close();
+            Path hair=new Path();hair.moveTo(-14,58);hair.cubicTo(-27,37,-20,4,8,-2);hair.cubicTo(5,-16,27,-22,43,-11);hair.cubicTo(50,-28,78,-22,86,-6);hair.cubicTo(108,-10,122,10,110,30);hair.quadTo(119,49,104,61);hair.quadTo(92,45,82,28);hair.quadTo(56,44,27,24);hair.quadTo(23,49,-14,58);hair.close();
             color(Color.WHITE);p.setShader(new LinearGradient(0,0,40,65,c("#9D7146"),c("#39251D"),Shader.TileMode.CLAMP));a.drawPath(hair,p);p.setShader(null);
             for(int k=0;k<5;k++){color(0x66D9A575);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);a.drawArc(-6+k*14,-4+k%2*4,40+k*14,43+k%2*4,205,105,false,p);p.setStyle(Paint.Style.FILL);}
             line(a,5,55,29,level<.25?48:53,c("#6D472D"),5);line(a,65,53,88,level<.25?55:48,c("#6D472D"),5);
             if(blink){line(a,7,76,31,76,c("#382B24"),4);line(a,65,76,89,76,c("#382B24"),4);}
-            else {for(int x:new int[]{7,65}){oval(a,x,63,27,29,c("#FFF8EA"));oval(a,x+8,67,13,21,c("#26394B"));oval(a,x+11,69,4,5,Color.WHITE);}}
+            else {for(int x:new int[]{7,65}){if(level>=1f&&x==65){line(a,68,76,87,72,c("#382B24"),4);line(a,68,76,87,82,c("#382B24"),4);}else if(level<.25f){oval(a,x+3,68,20,19,c("#FFF6DD"));oval(a,x+8,71,12,14,c("#252A32"));oval(a,x+11,72,4,4,Color.WHITE);line(a,x+3,68,x+23,70,c("#B47D1D"),4);}else{oval(a,x+3,65,21,26,c("#30241F"));oval(a,x+7,68,7,8,Color.WHITE);oval(a,x+17,80,3,3,0x88FFFFFF);}}}
             oval(a,37,80,17,15,c("#D79A58"));
             oval(a,1,100,23,11,0x55ED735F);oval(a,75,100,23,11,0x55ED735F);
             Path mouth=new Path();mouth.moveTo(24,118);
@@ -43,8 +43,8 @@ public class WidgetArt {
             else if(level<.5){mouth.quadTo(48,123,72,118);mouth.quadTo(48,136,24,118);}
             else if(level<.75){mouth.quadTo(48,133,72,118);mouth.quadTo(48,147,24,118);}else if(level<.9){mouth.quadTo(48,127,72,118);mouth.quadTo(48,161,24,118);}else{mouth.lineTo(72,118);mouth.quadTo(48,165,24,118);}
             color(c("#532A22"));a.drawPath(mouth,p);
-            if(level>=.5){color(c("#FFF6E0"));a.drawRoundRect(34,124,62,130,3,3,p);}
-            if(level<.25){Path drop=new Path();drop.moveTo(98,49);drop.quadTo(82,73,98,76);drop.quadTo(113,73,98,49);color(0xFF60DBFF);a.drawPath(drop,p);} if(level>=1&&!blink){line(a,66,76,88,70,c("#382B24"),4);line(a,66,76,88,82,c("#382B24"),4);color(0xFFFCDA53);a.drawCircle(115,120,14,p);line(a,115,126,122,111,0xFFFCDA53,9);}
+            if(level>=.5){color(c("#FFF6E0"));Path teeth=new Path();teeth.moveTo(29,120);teeth.quadTo(48,132,67,120);teeth.quadTo(48,138,29,120);a.drawPath(teeth,p); if(level>=.9){oval(a,42,137,16,5,c("#E87D69"));}}
+            if(level<.25){Path drop=new Path();drop.moveTo(98,49);drop.quadTo(82,73,98,76);drop.quadTo(113,73,98,49);color(0xFF60DBFF);a.drawPath(drop,p);} if(level>=1&&!blink){ color(Color.WHITE);p.setShader(new LinearGradient(104,92,139,145,c("#FFE98A"),c("#D89B14"),Shader.TileMode.CLAMP));a.drawRoundRect(105,111,139,147,10,10,p);a.drawRoundRect(109,89,123,128,7,7,p);p.setShader(null);line(a,113,97,113,111,0x77FFFFFF,3);}
             a.restore();
         }
         return b;

@@ -10,7 +10,7 @@ import android.os.Build;
 import java.util.Calendar;
 
 public class ReminderReceiver extends BroadcastReceiver {
-    private static final String CHANNEL="water_reminders";
+    private static final String CHANNEL="water_pop_v2";
     private static final String ALARM="pl.hydrodrop.app.REMIND";
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("hydro",Context.MODE_PRIVATE); }
     private static PendingIntent alarm(Context c) { return PendingIntent.getBroadcast(c,10,new Intent(c,ReminderReceiver.class).setAction(ALARM),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE); }
@@ -37,8 +37,8 @@ public class ReminderReceiver extends BroadcastReceiver {
     }
     static void channel(Context c) {
         NotificationChannel n=new NotificationChannel(CHANNEL,"Przypomnienia o wodzie",NotificationManager.IMPORTANCE_HIGH);
-        n.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
-        n.enableVibration(true); n.setVibrationPattern(new long[]{0,150,100,150});
+        n.setSound(android.net.Uri.parse("android.resource://"+c.getPackageName()+"/raw/water_pop"),new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
+        n.enableVibration(true); n.setVibrationPattern(new long[]{0,90,80,90});
         c.getSystemService(NotificationManager.class).createNotificationChannel(n);
     }
     static void notifyWater(Context c) {
@@ -55,5 +55,6 @@ public class ReminderReceiver extends BroadcastReceiver {
         if("pl.hydrodrop.app.SNOOZE".equals(i.getAction())) { snooze(c,15); c.getSystemService(NotificationManager.class).cancel(100); return; }
         if(ALARM.equals(i.getAction()) && prefs(c).getBoolean("enabled",false) && !quiet(c,Calendar.getInstance())) notifyWater(c);
         schedule(c);
+        WaterWidget.refresh(c);
     }
 }

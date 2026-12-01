@@ -6,11 +6,39 @@ android {
         applicationId 'pl.hydrodrop.app'
         minSdk 26
         targetSdk 35
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '1.2'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+def soundDir = layout.buildDirectory.dir('generated/hydroSound')
+def generateWaterPop = tasks.register('generateWaterPop') {
+    outputs.dir(soundDir)
+    doLast {
+        def rawDir = new File(soundDir.get().asFile, 'raw')
+        rawDir.mkdirs()
+        int rate = 22050
+        int count = (int)(rate * 0.38)
+        def file = new File(rawDir, 'water_pop.wav')
+        file.withOutputStream { out ->
+            def le = { int n, int bytes -> for(int j=0;j<bytes;j++) out.write((n >>> (8*j)) & 255) }
+            out.write('RIFF'.getBytes('US-ASCII')); le(36+count*2,4)
+            out.write('WAVEfmt '.getBytes('US-ASCII')); le(16,4); le(1,2); le(1,2); le(rate,4); le(rate*2,4); le(2,2); le(16,2)
+            out.write('data'.getBytes('US-ASCII')); le(count*2,4)
+            for(int i=0;i<count;i++) {
+                double t=i/(double)rate
+                double u=t<0.17?t:t-0.17
+                double f=t<0.17?650:950
+                double env=Math.min(1.0,u/0.008)*Math.exp(-u*24)
+                double sample=0.36*env*Math.sin(2*Math.PI*(f*u+850*u*u))
+                le((int)(sample*32767),2)
+            }
+        }
+    }
+}
+android.sourceSets.main.res.srcDir(soundDir)
+tasks.named('preBuild').configure { dependsOn(generateWaterPop) }

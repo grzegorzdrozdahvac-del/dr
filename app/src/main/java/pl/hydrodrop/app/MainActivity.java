@@ -40,6 +40,8 @@ public class MainActivity extends Activity {
         enabled = new Switch(this); enabled.setText("Przypomnienia aktywne");
         enabled.setTextColor(Color.WHITE); enabled.setChecked(prefs.getBoolean("enabled",false)); layout.addView(enabled);
         Button save = new Button(this); save.setText("Zapisz ustawienia"); layout.addView(save);
+        Button widget = new Button(this); widget.setText("Dodaj widget do pulpitu"); layout.addView(widget);
+        widget.setOnClickListener(v -> { android.appwidget.AppWidgetManager manager=android.appwidget.AppWidgetManager.getInstance(this); if(manager.isRequestPinAppWidgetSupported()) manager.requestPinAppWidget(new android.content.ComponentName(this,WaterWidget.class),null,null); else Toast.makeText(this,"Przytrzymaj pulpit i wybierz Widgety → HydroDrop",Toast.LENGTH_LONG).show(); });
         Button test = new Button(this); test.setText("Test powiadomienia"); layout.addView(test);
         TextView count = new TextView(this); count.setTextColor(0xFF75D9FF); count.setTextSize(24); layout.addView(count);
         Runnable refresh = () -> count.setText("Dzisiaj: "+ReminderReceiver.total(this)+" ml");

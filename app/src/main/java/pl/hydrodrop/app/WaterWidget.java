@@ -6,6 +6,7 @@ import android.os.*;
 import android.view.View;
 import android.widget.RemoteViews;
 public class WaterWidget extends AppWidgetProvider {
+    static final int[] BUBBLES={R.id.bubble0,R.id.bubble1,R.id.bubble2,R.id.bubble3,R.id.bubble4,R.id.bubble5,R.id.bubble6,R.id.bubble7,R.id.bubble8,R.id.bubble9,R.id.bubble10,R.id.bubble11};
     static PendingIntent action(Context c,int id,String type) {
         return PendingIntent.getBroadcast(c,id,new Intent(c,WaterWidget.class).setAction("pl.hydrodrop.app."+type),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
     }
@@ -23,7 +24,11 @@ public class WaterWidget extends AppWidgetProvider {
         boolean small=width<170||height<150, large=width>=250&&height>=200;
         int ml=ReminderReceiver.total(c), goal=ReminderReceiver.goal(c);
         float p=Math.min(1f,ml/(float)goal);
-        v.setImageViewBitmap(R.id.art,PremiumArt.draw(c,start<0?p:start+(p-start)*frame,ml,goal,frame,blink,SoundProfiles.theme(c)));
+        float displayed=start<0?p:start+(p-start)*frame;
+        v.setImageViewBitmap(R.id.art,PremiumArt.draw(c,displayed,ml,goal,frame,blink,SoundProfiles.theme(c)));
+        boolean idle=start<0||frame>=1f;
+        v.setViewVisibility(R.id.bubble_loop,idle&&displayed>0?View.VISIBLE:View.GONE);
+        if(idle&&displayed>0){for(int j=0;j<BUBBLES.length;j++)v.setImageViewBitmap(BUBBLES[j],PremiumArt.bubbles(displayed,j/(float)BUBBLES.length));}
         v.setTextViewText(R.id.amount,small?ml+" ml":ml+" / "+goal+" ml  ·  "+Math.round(p*100)+"%");
         v.setTextViewText(R.id.mood,p>=1?"Cel osiągnięty!":p>=.9?"Jeszcze trochę!":p>=.75?"Już blisko celu!":p>=.5?"Coraz lepiej!":p>=.25?"Łyk po łyku!":"Ale tu sucho!");
         v.setProgressBar(R.id.widget_progress,100,Math.round(p*100),false);
@@ -33,7 +38,7 @@ public class WaterWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.add100,View.VISIBLE);
         v.setViewVisibility(R.id.add500,View.GONE);
         v.setViewVisibility(R.id.snooze,small?View.GONE:View.VISIBLE);
-        v.setOnClickPendingIntent(R.id.art,PendingIntent.getActivity(c,15,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
+        v.setOnClickPendingIntent(R.id.art_container,PendingIntent.getActivity(c,15,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
         v.setOnClickPendingIntent(R.id.add100,action(c,31,"W100"));
         v.setOnClickPendingIntent(R.id.add,action(c,32,"W250"));
         v.setOnClickPendingIntent(R.id.add500,action(c,33,"W500"));
@@ -58,8 +63,7 @@ public class WaterWidget extends AppWidgetProvider {
         Handler h=new Handler(Looper.getMainLooper());
         Context app=c.getApplicationContext();
         renderAll(app,0f,true,start);
-        h.postDelayed(()->renderAll(app,.33f,false,start),160);
-        h.postDelayed(()->renderAll(app,.66f,false,start),320);
-        h.postDelayed(()->{try {renderAll(app,1f,false);} finally {result.finish();}},600);
+        for(int j=1;j<=7;j++){final float f=j/8f;h.postDelayed(()->renderAll(app,f,false,start),j*85L);}
+        h.postDelayed(()->{try {renderAll(app,1f,false);} finally {result.finish();}},720);
     }
 }

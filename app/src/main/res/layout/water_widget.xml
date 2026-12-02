@@ -1,6 +1,22 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="3dp" android:background="@drawable/widget_bg">
 <TextView android:id="@+id/brand" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="💧 HYDRODROP" android:textColor="#BDEFFF" android:textStyle="bold" android:textSize="13sp"/>
-<ImageView android:id="@+id/art" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="Szklanka i maskotka – dotknij, aby ożywić"/>
+<FrameLayout android:id="@+id/art_container" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+<ImageView android:id="@+id/art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:contentDescription="Szklanka i maskotka"/>
+<ViewFlipper android:id="@+id/bubble_loop" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:flipInterval="100" android:animateFirstView="false">
+<ImageView android:id="@+id/bubble0" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<ImageView android:id="@+id/bubble1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<ImageView android:id="@+id/bubble2" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<ImageView android:id="@+id/bubble3" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<ImageView android:id="@+id/bubble4" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<ImageView android:id="@+id/bubble5" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<ImageView android:id="@+id/bubble6" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<ImageView android:id="@+id/bubble7" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<ImageView android:id="@+id/bubble8" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<ImageView android:id="@+id/bubble9" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<ImageView android:id="@+id/bubble10" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+<ImageView android:id="@+id/bubble11" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+</ViewFlipper>
+</FrameLayout>
 <TextView android:id="@+id/amount" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold"/>
 <ProgressBar android:id="@+id/widget_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="9dp" android:max="100" android:progressTint="#36E4F2" android:progressBackgroundTint="#304B63"/>
 <TextView android:id="@+id/mood" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="#75D9FF" android:textSize="12sp" android:maxLines="1"/>

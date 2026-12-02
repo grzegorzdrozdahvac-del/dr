@@ -16,47 +16,44 @@ android {
 }
 
 def soundDir = layout.buildDirectory.dir('generated/hydroSound')
-def generateWaterPop = tasks.register('generateWaterPop') {
+def soundProgram = '''
+import math, random, struct, sys, wave
+from pathlib import Path
+folder = Path(sys.argv[1]) / 'raw'
+folder.mkdir(parents=True, exist_ok=True)
+rate = 22050
+def tone(t,f,decay,sweep):
+    if t<0: return 0.0
+    phase=2*math.pi*(f*t+sweep*t*t/2)
+    return min(1.,t/.006)*math.exp(-t*decay)*(math.sin(phase)+.2*math.sin(phase*2))
+for mode,(name,duration) in enumerate([('water_pop',.38),('chat_ping',.42),('drop_bubble',.62),('slurp',.76),('soft_bell',.80),('arcade',.55)]):
+    rng=random.Random(71)
+    filtered=0.
+    samples=bytearray()
+    for i in range(int(rate*duration)):
+        t=i/rate
+        if mode==0: s=.32*(tone(t,650,24,1700)+tone(t-.17,950,24,1700))
+        elif mode==1: s=.32*(tone(t,1050,24,0)+tone(t-.095,1575,14,-120))
+        elif mode==2: s=.27*(tone(t,490,12,2300)+tone(t-.20,710,18,2700)+tone(t-.34,880,24,2200))
+        elif mode==3:
+            filtered=.87*filtered+.13*(rng.random()*2-1)
+            env=math.sin(math.pi*min(1.,t/duration))
+            s=.55*env*filtered*(.65+.35*math.sin(2*math.pi*17*t))+.17*env*math.sin(2*math.pi*(190*t+100*t*t)+.85*math.sin(2*math.pi*21*t))
+        elif mode==4: s=.27*(tone(t,880,5,0)+.35*tone(t,1320,9,0)+.30*tone(t-.15,1175,7,0))
+        else: s=.26*(tone(t,523,16,0)+tone(t-.12,784,16,0)+tone(t-.24,1047,9,0))
+        fade=min(1.,(duration-t)/.025)
+        samples.extend(struct.pack('<h',int(max(-1.,min(1.,s*fade))*32767)))
+    with wave.open(str(folder/(name+'.wav')),'wb') as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(rate)
+        out.writeframes(samples)
+'''
+def generateWaterPop = tasks.register('generateWaterPop', Exec) {
+    inputs.property('soundProgram', soundProgram)
     outputs.dir(soundDir)
-    doLast {
-        def rawDir = new File(soundDir.get().asFile, 'raw')
-        rawDir.mkdirs()
-        int rate = 22050
-        ['water_pop','chat_ping','drop_bubble','slurp','soft_bell','arcade'].eachWithIndex { name, mode ->
-            double duration = [0.38,0.42,0.62,0.76,0.80,0.55][mode]
-            int count = (int)(rate * duration)
-            new File(rawDir, name+'.wav').withOutputStream { out ->
-                def le = { int n, int bytes -> for(int j=0;j<bytes;j++) out.write((n >>> (8*j)) & 255) }
-                out.write('RIFF'.getBytes('US-ASCII')); le(36+count*2,4)
-                out.write('WAVEfmt '.getBytes('US-ASCII')); le(16,4); le(1,2); le(1,2); le(rate,4); le(rate*2,4); le(2,2); le(16,2)
-                out.write('data'.getBytes('US-ASCII')); le(count*2,4)
-                def tone = { double u,double f,double decay,double sweep ->
-                    if(u<0) return 0.0
-                    double phase=2*Math.PI*(f*u+sweep*u*u/2)
-                    return Math.min(1.0,u/0.006)*Math.exp(-u*decay)*(Math.sin(phase)+0.20*Math.sin(phase*2))
-                }
-                def random=new Random(71L)
-                double filtered=0.0
-                for(int i=0;i<count;i++) {
-                    double t=i/(double)rate
-                    double s=0
-                    switch(mode) {
-                        case 0: s=0.32*(tone(t,650,24,1700)+tone(t-.17,950,24,1700)); break
-                        case 1: s=0.32*(tone(t,1050,24,0)+tone(t-.095,1575,14,-120)); break
-                        case 2: s=0.27*(tone(t,490,12,2300)+tone(t-.20,710,18,2700)+tone(t-.34,880,24,2200)); break
-                        case 3: 
-                            filtered=.87*filtered+.13*(random.nextDouble()*2-1)
-                            double envelope=Math.sin(Math.PI*Math.min(1.0,t/duration))
-                            s=.55*envelope*filtered*(.65+.35*Math.sin(2*Math.PI*17*t))+.17*envelope*Math.sin(2*Math.PI*(190*t+100*t*t)+.85*Math.sin(2*Math.PI*21*t)); break
-                        case 4: s=.27*(tone(t,880,5,0)+.35*tone(t,1320,9,0)+.30*tone(t-.15,1175,7,0)); break
-                        case 5: s=.26*(tone(t,523,16,0)+tone(t-.12,784,16,0)+tone(t-.24,1047,9,0)); break
-                    }
-                    double fade=Math.min(1.0,(duration-t)/.025)
-                    le((int)(Math.max(-1.0,Math.min(1.0,s*fade))*32767),2)
-                }
-            }
-        }
-    }
+    def python = System.getenv('PYTHON') ?: (System.getProperty('os.name').toLowerCase().contains('windows') ? 'python' : 'python3')
+    commandLine python, '-c', soundProgram, soundDir.get().asFile.absolutePath
 }
 android.sourceSets.main.res.srcDir(soundDir)
 tasks.named('preBuild').configure { dependsOn(generateWaterPop) }

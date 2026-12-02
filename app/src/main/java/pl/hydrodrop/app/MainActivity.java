@@ -72,6 +72,15 @@ public class MainActivity extends Activity {
         theme=choice(appearance,new String[]{"Ocean • błękit i granat","Lagoon • turkus i zieleń","Galaxy • fiolet i błękit"},SoundProfiles.theme(this));
         theme.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int pos,long id){prefs.edit().putInt("art_theme",pos).apply();refreshDashboard();WaterWidget.refresh(MainActivity.this);}public void onNothingSelected(AdapterView<?> p){}});
         effects=new Switch(this);effects.setText("Dźwięk picia po dolewce");effects.setTextColor(Color.WHITE);effects.setChecked(prefs.getBoolean("drink_fx",true));appearance.addView(effects);effects.setOnCheckedChangeListener((b,on)->{prefs.edit().putBoolean("drink_fx",on).apply();refreshDashboard();});
+        LinearLayout animations=panel(layout,"✦  ANIMACJE POSTACI");
+        label(animations,"Tryb zabawy");
+        Spinner mode=choice(animations,new String[]{"Minimal • spokojnie","Fun • zabawne reakcje","Crazy • niespodzianki"},prefs.getInt("fun_mode",1));
+        label(animations,"Częstotliwość");
+        Spinner frequency=choice(animations,new String[]{"Rzadko","Normalnie","Często"},prefs.getInt("fun_frequency",1));
+        for(String[] pair:new String[][]{{"fx_splash","Zachlapanie ekranu"},{"fx_crack","Symulowane pęknięcie"},{"fx_dive","Nurkowanie"}}){Switch sw=new Switch(this);sw.setText(pair[1]);sw.setTextColor(Color.WHITE);sw.setChecked(prefs.getBoolean(pair[0],true));animations.addView(sw);sw.setOnCheckedChangeListener((btn,on)->{prefs.edit().putBoolean(pair[0],on).apply();refreshDashboard();});}
+        mode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int pos,long id){prefs.edit().putInt("fun_mode",pos).apply();refreshDashboard();}public void onNothingSelected(AdapterView<?> p){}});
+        frequency.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int pos,long id){prefs.edit().putInt("fun_frequency",pos).apply();refreshDashboard();}public void onNothingSelected(AdapterView<?> p){}});
+        Button demo=button("▶  Losuj animację – test bez dolewki");animations.addView(demo);demo.setOnClickListener(v->{scroll.smoothScrollTo(0,0);if(scene!=null)scene.postDelayed(()->{if(scene!=null)scene.evaluateJavascript("if(typeof previewReaction==='function')previewReaction()",null);},350);});
         Button undo=button("Cofnij 100 ml");appearance.addView(undo);undo.setOnClickListener(v->{ReminderReceiver.drink(this,-100);refreshDashboard(true);});
         LinearLayout snoozes=panel(layout,"ODŁÓŻ PRZYPOMNIENIE");
         for(int minutes : new int[]{5,15,30}) {
@@ -95,7 +104,7 @@ public class MainActivity extends Activity {
     private void refreshDashboard(){refreshDashboard(false);}
     private void refreshDashboard(boolean animate){if(scene!=null)scene.evaluateJavascript("if(typeof syncNative==='function')syncNative()",null);}
     private final class HydroBridge {
-        @android.webkit.JavascriptInterface public String state(){try{org.json.JSONObject j=new org.json.JSONObject();j.put("total",ReminderReceiver.total(MainActivity.this));j.put("goal",ReminderReceiver.goal(MainActivity.this));j.put("theme",SoundProfiles.theme(MainActivity.this));j.put("effects",prefs.getBoolean("drink_fx",true));return j.toString();}catch(Exception e){return "{}";}}
+        @android.webkit.JavascriptInterface public String state(){try{org.json.JSONObject j=new org.json.JSONObject();j.put("total",ReminderReceiver.total(MainActivity.this));j.put("goal",ReminderReceiver.goal(MainActivity.this));j.put("theme",SoundProfiles.theme(MainActivity.this));j.put("effects",prefs.getBoolean("drink_fx",true));j.put("mode",prefs.getInt("fun_mode",1));j.put("frequency",prefs.getInt("fun_frequency",1));j.put("splash",prefs.getBoolean("fx_splash",true));j.put("crack",prefs.getBoolean("fx_crack",true));j.put("dive",prefs.getBoolean("fx_dive",true));j.put("night",ReminderReceiver.quiet(MainActivity.this,java.util.Calendar.getInstance()));return j.toString();}catch(Exception e){return "{}";}}
         @android.webkit.JavascriptInterface public int drink(int ml){if(ml!=100&&ml!=250)return ReminderReceiver.total(MainActivity.this);ReminderReceiver.record(MainActivity.this,ml);runOnUiThread(()->WaterWidget.refresh(MainActivity.this));return ReminderReceiver.total(MainActivity.this);}
         @android.webkit.JavascriptInterface public void setGoal(int g){if(g<100||g>10000)return;prefs.edit().putInt("goal",g).apply();runOnUiThread(()->{if(goal!=null)goal.setText(String.valueOf(g));WaterWidget.refresh(MainActivity.this);});}
         @android.webkit.JavascriptInterface public void snooze(){runOnUiThread(()->{ReminderReceiver.snooze(MainActivity.this,15);Toast.makeText(MainActivity.this,"Odroczono o 15 min (jeśli aktywne)",Toast.LENGTH_SHORT).show();});}

@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
         effects=new Switch(this);effects.setText("Dźwięk picia po dolewce");effects.setTextColor(Color.WHITE);effects.setChecked(prefs.getBoolean("drink_fx",true));appearance.addView(effects);effects.setOnCheckedChangeListener((b,on)->{prefs.edit().putBoolean("drink_fx",on).apply();refreshDashboard();});
         LinearLayout animations=panel(layout,"✦  ANIMACJE POSTACI");
         label(animations,"Tryb zabawy");
+        label(animations,"Fun i Crazy uruchamiają krótkie reakcje losowo. Na widżecie efekty są uproszczone.");
         Spinner mode=choice(animations,new String[]{"Minimal • spokojnie","Fun • zabawne reakcje","Crazy • niespodzianki"},prefs.getInt("fun_mode",1));
         label(animations,"Częstotliwość");
         Spinner frequency=choice(animations,new String[]{"Rzadko","Normalnie","Często"},prefs.getInt("fun_frequency",1));

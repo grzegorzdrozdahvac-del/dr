@@ -23,17 +23,17 @@ public class WaterWidget extends AppWidgetProvider {
         boolean small=width<170||height<150, large=width>=250&&height>=200;
         int ml=ReminderReceiver.total(c), goal=ReminderReceiver.goal(c);
         float p=Math.min(1f,ml/(float)goal);
-        v.setImageViewBitmap(R.id.art,WidgetArt.draw(start<0?p:start+(p-start)*frame,small,frame,blink,SoundProfiles.theme(c)));
+        v.setImageViewBitmap(R.id.art,PremiumArt.draw(c,start<0?p:start+(p-start)*frame,ml,goal,frame,blink,SoundProfiles.theme(c)));
         v.setTextViewText(R.id.amount,small?ml+" ml":ml+" / "+goal+" ml  ·  "+Math.round(p*100)+"%");
         v.setTextViewText(R.id.mood,p>=1?"Cel osiągnięty!":p>=.9?"Jeszcze trochę!":p>=.75?"Już blisko celu!":p>=.5?"Coraz lepiej!":p>=.25?"Łyk po łyku!":"Ale tu sucho!");
         v.setProgressBar(R.id.widget_progress,100,Math.round(p*100),false);
-        v.setViewVisibility(R.id.widget_progress,small?View.GONE:View.VISIBLE);
-        v.setViewVisibility(R.id.brand,small?View.GONE:View.VISIBLE);
-        v.setViewVisibility(R.id.mood,small?View.GONE:View.VISIBLE);
-        v.setViewVisibility(R.id.add100,large?View.VISIBLE:View.GONE);
-        v.setViewVisibility(R.id.add500,large?View.VISIBLE:View.GONE);
+        v.setViewVisibility(R.id.widget_progress,View.GONE);
+        v.setViewVisibility(R.id.brand,View.GONE);
+        v.setViewVisibility(R.id.mood,View.GONE);v.setViewVisibility(R.id.amount,View.GONE);
+        v.setViewVisibility(R.id.add100,View.VISIBLE);
+        v.setViewVisibility(R.id.add500,View.GONE);
         v.setViewVisibility(R.id.snooze,small?View.GONE:View.VISIBLE);
-        v.setOnClickPendingIntent(R.id.art,action(c,30,"WAKE"));
+        v.setOnClickPendingIntent(R.id.art,PendingIntent.getActivity(c,15,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
         v.setOnClickPendingIntent(R.id.add100,action(c,31,"W100"));
         v.setOnClickPendingIntent(R.id.add,action(c,32,"W250"));
         v.setOnClickPendingIntent(R.id.add500,action(c,33,"W500"));
@@ -53,6 +53,7 @@ public class WaterWidget extends AppWidgetProvider {
         else if(a.endsWith("W250")) ReminderReceiver.record(c,250);
         else if(a.endsWith("W500")) ReminderReceiver.record(c,500);
         else if(!a.endsWith("WAKE")) return;
+        if(!a.endsWith("WAKE")&&c.getSharedPreferences("hydro",0).getBoolean("drink_fx",true)){try{android.media.MediaPlayer player=android.media.MediaPlayer.create(c,R.raw.slurp);if(player!=null){player.setOnCompletionListener(mp->mp.release());player.start();}}catch(Exception ignored){}}
         final PendingResult result=goAsync();
         Handler h=new Handler(Looper.getMainLooper());
         Context app=c.getApplicationContext();

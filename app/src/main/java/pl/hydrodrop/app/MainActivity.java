@@ -24,6 +24,9 @@ public class MainActivity extends Activity {
     private Switch vibrations;
     private android.media.MediaPlayer previewPlayer;
     private SharedPreferences prefs;
+    private android.webkit.WebView scene;
+    private Switch effects;
+    private static final int PICK_AUDIO=160;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("hydro", MODE_PRIVATE);
@@ -36,19 +39,14 @@ public class MainActivity extends Activity {
         layout.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xFF142E49,0xFF07111F}));
         scroll.setFillViewport(true); scroll.addView(layout);
         setContentView(scroll);
-        TextView title = new TextView(this);
-        title.setText("💧 HydroDrop"); title.setTextSize(32);
-        title.setTextColor(Color.WHITE); layout.addView(title);
-        label(layout,"Mały łyk. Wielka sprawa."); title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        LinearLayout dashboard=panel(layout,"DZISIAJ • TWOJA SZKLANKA");
-        hero=new ImageView(this); hero.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        dashboard.addView(hero,new LinearLayout.LayoutParams(-1,dp(210)));
-        count=new TextView(this); count.setTextColor(0xFF75D9FF); count.setTextSize(25); count.setGravity(17); dashboard.addView(count);
-        progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal); progress.setMax(100);
-        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFF36E4F2)); dashboard.addView(progress,new LinearLayout.LayoutParams(-1,dp(12)));
-        LinearLayout doses=new LinearLayout(this); dashboard.addView(doses);
-        for(int ml:new int[]{100,250,500}){Button b=button("+"+ml+" ml"); doses.addView(b,new LinearLayout.LayoutParams(0,dp(48),1)); b.setOnClickListener(v->{ReminderReceiver.drink(this,ml); refreshDashboard(true);});}
-        refreshDashboard();
+        scene=new android.webkit.WebView(this);
+        scene.setBackgroundColor(0xFF08182C);scene.setVerticalScrollBarEnabled(false);scene.setHorizontalScrollBarEnabled(false);
+        android.webkit.WebSettings web=scene.getSettings();web.setJavaScriptEnabled(true);web.setAllowFileAccess(false);web.setAllowContentAccess(false);web.setBlockNetworkLoads(true);
+        scene.addJavascriptInterface(new HydroBridge(),"NativeHydro");
+        scene.setWebViewClient(new android.webkit.WebViewClient(){@Override public boolean shouldOverrideUrlLoading(android.webkit.WebView v,android.webkit.WebResourceRequest req){return true;}});
+        int sceneWidth=getResources().getDisplayMetrics().widthPixels-pad*2;
+        layout.addView(scene,new LinearLayout.LayoutParams(-1,Math.round(sceneWidth*503f/494f)));
+        scene.loadUrl("file:///android_asset/hydro.html");
         LinearLayout settings=panel(layout,"◷  PRZYPOMNIENIA");
         interval = field(settings,"Interwał (minuty)",String.valueOf(prefs.getInt("interval",120)));
         interval.setInputType(InputType.TYPE_CLASS_NUMBER);
@@ -67,11 +65,13 @@ public class MainActivity extends Activity {
         sound=choice(audio,SoundProfiles.NAMES,SoundProfiles.selected(this));
         vibrations=new Switch(this); vibrations.setText("Wibracje"); vibrations.setTextColor(Color.WHITE); vibrations.setChecked(SoundProfiles.vibrate(this)); audio.addView(vibrations);
         Button preview=button("▶  Odsłuchaj wybrany dźwięk");audio.addView(preview);preview.setOnClickListener(v->previewSound());
+        Button importSound=button("Wgraj własny dźwięk (MP3 / WAV / OGG)");audio.addView(importSound);importSound.setOnClickListener(v->{android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);i.setType("audio/*");i.addCategory(android.content.Intent.CATEGORY_OPENABLE);i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION|android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,PICK_AUDIO);});
         Button applySound=button("Zastosuj dźwięk");audio.addView(applySound);applySound.setOnClickListener(v->{saveSound();Toast.makeText(this,"Zapisano dźwięk",Toast.LENGTH_SHORT).show();});
         Button test = button("Test powiadomienia"); audio.addView(test);
         LinearLayout appearance=panel(layout,"WYGLĄD • STYL WIDŻETU");
         theme=choice(appearance,new String[]{"Ocean • błękit i granat","Lagoon • turkus i zieleń","Galaxy • fiolet i błękit"},SoundProfiles.theme(this));
         theme.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int pos,long id){prefs.edit().putInt("art_theme",pos).apply();refreshDashboard();WaterWidget.refresh(MainActivity.this);}public void onNothingSelected(AdapterView<?> p){}});
+        effects=new Switch(this);effects.setText("Dźwięk picia po dolewce");effects.setTextColor(Color.WHITE);effects.setChecked(prefs.getBoolean("drink_fx",true));appearance.addView(effects);effects.setOnCheckedChangeListener((b,on)->{prefs.edit().putBoolean("drink_fx",on).apply();refreshDashboard();});
         Button undo=button("Cofnij 100 ml");appearance.addView(undo);undo.setOnClickListener(v->{ReminderReceiver.drink(this,-100);refreshDashboard(true);});
         LinearLayout snoozes=panel(layout,"ODŁÓŻ PRZYPOMNIENIE");
         for(int minutes : new int[]{5,15,30}) {
@@ -84,23 +84,26 @@ public class MainActivity extends Activity {
         status.setText("Zapisz ustawienia, aby rozpocząć.");
     }
     private Spinner choice(LinearLayout l,String[] labels,int selected){Spinner s=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,labels);a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(a);s.setSelection(selected);s.setBackground(rounded(0xFF112D43,0xFF092035,0xFF399AB3));s.setPadding(dp(12),0,dp(8),0);l.addView(s,new LinearLayout.LayoutParams(-1,dp(52)));return s;}
-    private void saveSound(){if(sound==null)return;prefs.edit().putInt("sound",sound.getSelectedItemPosition()).putBoolean("vibrate",vibrations.isChecked()).apply();ReminderReceiver.channel(this);}
+    private void saveSound(){if(sound==null)return;if(sound.getSelectedItemPosition()==8&&prefs.getString("custom_sound","").isEmpty()){Toast.makeText(this,"Najpierw wybierz plik audio",Toast.LENGTH_SHORT).show();return;}prefs.edit().putInt("sound",sound.getSelectedItemPosition()).putBoolean("vibrate",vibrations.isChecked()).apply();ReminderReceiver.channel(this);}
     private void stopPreview(){if(previewPlayer!=null){previewPlayer.release();previewPlayer=null;}}
-    private void previewSound(){stopPreview();int i=sound.getSelectedItemPosition();if(i==7){android.os.Vibrator v=(android.os.Vibrator)getSystemService(VIBRATOR_SERVICE);if(v!=null&&v.hasVibrator())v.vibrate(android.os.VibrationEffect.createOneShot(180,android.os.VibrationEffect.DEFAULT_AMPLITUDE));return;}try{previewPlayer=android.media.MediaPlayer.create(this,SoundProfiles.uri(this,i));if(previewPlayer!=null){previewPlayer.setOnCompletionListener(p->stopPreview());previewPlayer.start();}}catch(Exception e){stopPreview();Toast.makeText(this,"Nie można odtworzyć dźwięku",Toast.LENGTH_SHORT).show();}}
+    private void previewSound(){stopPreview();int i=sound.getSelectedItemPosition();if(i==8&&prefs.getString("custom_sound","").isEmpty()){Toast.makeText(this,"Najpierw wybierz plik audio",Toast.LENGTH_SHORT).show();return;}if(i==7){android.os.Vibrator v=(android.os.Vibrator)getSystemService(VIBRATOR_SERVICE);if(v!=null&&v.hasVibrator())v.vibrate(android.os.VibrationEffect.createOneShot(180,android.os.VibrationEffect.DEFAULT_AMPLITUDE));return;}try{previewPlayer=android.media.MediaPlayer.create(this,SoundProfiles.uri(this,i));if(previewPlayer!=null){previewPlayer.setOnCompletionListener(p->stopPreview());previewPlayer.start();}}catch(Exception e){stopPreview();Toast.makeText(this,"Nie można odtworzyć dźwięku",Toast.LENGTH_SHORT).show();}}
     @Override protected void onStop(){super.onStop();stopPreview();}
     private int dp(float x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
     private android.graphics.drawable.GradientDrawable rounded(int a,int b,int stroke){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{a,b}); d.setCornerRadius(dp(18)); d.setStroke(dp(1),stroke); return d;}
     private LinearLayout panel(LinearLayout parent,String name){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(14),dp(14),dp(14),dp(14));l.setBackground(rounded(0xFF173650,0xFF0B1C30,0xFF315F80)); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(14),0,0);parent.addView(l,lp);label(l,name);return l;}
     private Button button(String text){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextColor(0xFFBDF5FF);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x6655DFFF),rounded(0xFF285878,0xFF10283E,0xFF3B86A8),null));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(48));lp.setMargins(dp(2),dp(5),dp(2),dp(5));b.setLayoutParams(lp);return b;}
     private void refreshDashboard(){refreshDashboard(false);}
-    private void refreshDashboard(boolean animate){if(hero==null)return;int ml=ReminderReceiver.total(this),g=ReminderReceiver.goal(this);float target=Math.min(1f,ml/(float)g);
-        count.setText(ml+" / "+g+" ml  ·  "+Math.round(target*100)+"%");
-        if(waterAnimator!=null)waterAnimator.cancel();
-        if(!animate){displayedLevel=target;hero.setImageBitmap(WidgetArt.draw(target,false,1f,false,SoundProfiles.theme(this)));progress.setProgress(Math.round(target*100));return;}
-        waterAnimator=android.animation.ValueAnimator.ofFloat(displayedLevel,target);waterAnimator.setDuration(650);
-        waterAnimator.addUpdateListener(v->{displayedLevel=(float)v.getAnimatedValue();hero.setImageBitmap(WidgetArt.draw(displayedLevel,false,v.getAnimatedFraction(),false,SoundProfiles.theme(this)));progress.setProgress(Math.round(displayedLevel*100));});waterAnimator.start();
+    private void refreshDashboard(boolean animate){if(scene!=null)scene.evaluateJavascript("if(typeof syncNative==='function')syncNative()",null);}
+    private final class HydroBridge {
+        @android.webkit.JavascriptInterface public String state(){try{org.json.JSONObject j=new org.json.JSONObject();j.put("total",ReminderReceiver.total(MainActivity.this));j.put("goal",ReminderReceiver.goal(MainActivity.this));j.put("theme",SoundProfiles.theme(MainActivity.this));j.put("effects",prefs.getBoolean("drink_fx",true));return j.toString();}catch(Exception e){return "{}";}}
+        @android.webkit.JavascriptInterface public int drink(int ml){if(ml!=100&&ml!=250)return ReminderReceiver.total(MainActivity.this);ReminderReceiver.record(MainActivity.this,ml);runOnUiThread(()->WaterWidget.refresh(MainActivity.this));return ReminderReceiver.total(MainActivity.this);}
+        @android.webkit.JavascriptInterface public void setGoal(int g){if(g<100||g>10000)return;prefs.edit().putInt("goal",g).apply();runOnUiThread(()->{if(goal!=null)goal.setText(String.valueOf(g));WaterWidget.refresh(MainActivity.this);});}
+        @android.webkit.JavascriptInterface public void snooze(){runOnUiThread(()->{ReminderReceiver.snooze(MainActivity.this,15);Toast.makeText(MainActivity.this,"Odroczono o 15 min (jeśli aktywne)",Toast.LENGTH_SHORT).show();});}
     }
-    @Override protected void onResume(){super.onResume();refreshDashboard();}
+    @Override protected void onResume(){super.onResume();if(scene!=null)scene.onResume();refreshDashboard();}
+    @Override protected void onPause(){if(scene!=null)scene.onPause();super.onPause();}
+    @Override protected void onDestroy(){if(scene!=null){scene.removeJavascriptInterface("NativeHydro");scene.destroy();scene=null;}super.onDestroy();}
+    @Override protected void onActivityResult(int request,int result,android.content.Intent data){super.onActivityResult(request,result,data);if(request!=PICK_AUDIO||result!=RESULT_OK||data==null||data.getData()==null)return;try{android.net.Uri uri=data.getData();getContentResolver().takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);android.media.MediaPlayer check=android.media.MediaPlayer.create(this,uri);if(check==null)throw new IllegalArgumentException();check.release();prefs.edit().putString("custom_sound",uri.toString()).putLong("custom_revision",System.currentTimeMillis()).putInt("sound",8).apply();sound.setSelection(8);ReminderReceiver.channel(this);Toast.makeText(this,"Własny dźwięk zapisany",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"Nie można zaimportować tego pliku",Toast.LENGTH_LONG).show();}}
     private void label(LinearLayout l,String s) { TextView t=new TextView(this); t.setText(s); t.setTextColor(0xFFB4DBF4); t.setTextSize(16); l.addView(t); }
     private EditText field(LinearLayout l,String label,String value) { label(l,label); EditText e=new EditText(this); e.setSingleLine(true); e.setTextColor(Color.WHITE); e.setText(value); e.setPadding(dp(12),dp(9),dp(12),dp(9)); e.setBackground(rounded(0xFF071828,0xFF122C40,0xFF37617A)); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(48));lp.setMargins(0,dp(4),0,dp(12));l.addView(e,lp); return e; }
     private String format(int m) { return String.format(Locale.ROOT,"%02d:%02d",m/60,m%60); }
